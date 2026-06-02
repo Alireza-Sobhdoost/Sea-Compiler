@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sea++ Compiler - Project Review</title>
+    <style>
+        :root {
+            --bg-body: #0f1117;
+            --bg-panel: #161b22;
+            --bg-header: #010409;
+            --border: #30363d;
+            --text-main: #c9d1d9;
+            --text-muted: #8b949e;
+            --accent: #58a6ff;
+            --accent-hover: #1f6feb;
+            --success: #238636;
+            --warning: #d29922;
+            --danger: #da3633;
+            --code-bg: #0d1117;
+            --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: var(--font-ui);
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Header */
+        header {
+            background-color: var(--bg-header);
+            border-bottom: 1px solid var(--border);
+            padding: 1rem 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        h1 { margin: 0; font-size: 1.25rem; font-weight: 600; color: var(--text-main); }
+        .badge {
+            font-size: 0.75rem;
+            padding: 2px 8px;
+            border-radius: 12px;
+            background: var(--border);
+            color: var(--accent);
+            border: 1px solid var(--border);
+        }
+
+        /* Main Layout */
+        main {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* Sidebar (Tree Navigation) */
+        aside {
+            width: 350px;
+            background-color: var(--bg-panel);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .tabs {
+            display: flex;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .tab-btn {
+            flex: 1;
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            padding: 12px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: 0.2s;
+            border-bottom: 2px solid transparent;
+        }
+
+        .tab-btn.active {
+            color: var(--accent);
+            border-bottom-color: var(--accent);
+            background: rgba(88, 166, 255, 0.1);
+        }
+
+        .tree-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1rem;
+        }
+
+        /* Tree Styling */
+        ul.tree, ul.tree ul {
+            list-style: none;
+            padding-left: 1.2rem;
+            margin: 0;
+        }
+
+        ul.tree { padding-left: 0; }
+
+        .tree-item {
+            margin: 2px 0;
+        }
+
+        .tree-content {
+            display: flex;
+            align-items: center;
+            padding: 4px 8px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.1s;
+            font-size: 0.9rem;
+        }
+
+        .tree-content:hover {
+            background-color: rgba(255,255,255,0.05);
+        }
+
+        .tree-content.selected {
+            background-color: rgba(88, 166, 255, 0.15);
+            color: var(--accent);
+        }
+
+        .toggle-icon {
+            width: 16px;
+            height: 16px;
+            margin-right: 6px;
+            transition: transform 0.2s;
+            color: var(--text-muted);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8rem;
+        }
+        
+        .tree-item.collapsed > ul { display: none; }
+        .tree-item.collapsed > .tree-content .toggle-icon { transform: rotate(-90deg); }
+        .tree-item.leaf > .tree-content .toggle-icon { visibility: hidden; }
+
+        .node-icon { margin-right: 8px; }
+        .phase-tag { margin-left: auto; font-size: 0.7rem; padding: 2px 6px; border-radius: 4px; background: var(--border); }
+        
+        /* Content Area */
+        section.workspace {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .detail-view {
+            padding: 2rem;
+            overflow-y: auto;
+            flex: 1;
+            max-width: 900px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        .detail-header {
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .detail-title { font-size: 2rem; margin: 0 0 0.5rem 0; color: var(--accent); }
+        .detail-meta { color: var(--text-muted); font-family: var(--font-mono); font-size: 0.9rem; }
+
+        .card {
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .card h3 { margin-top: 0; color: var(--text-main); }
+        
+        pre.code-block {
+            background: var(--code-bg);
+            padding: 1rem;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            overflow-x: auto;
+            color: #a5d6ff;
+            font-family: var(--font-mono);
+            font-size: 0.85rem;
+        }
+
+        /* Utilities */
+        .hidden { display: none !important; }
+        .icon-file::before { content: "📄"; }
+        .icon-folder::before { content: "📁"; }
+        .icon-phase::before { content: "🚩"; }
+        
+        .folder-color-1::before { color: #e3b341; }
+        .folder-color-2::before { color: #a371f7; }
+        .folder-color-3::before { color: #3fb950; }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            main { flex-direction: column; overflow: auto; }
+            aside { width: 100%; height: 300px; border-right: none; border-bottom: 1px solid var(--border); }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <div>
+        <h1>Sea++ Compiler</h1>
+        <div style="font-size: 0.85rem; color: var(--text-muted);">Modular Compiler Architecture in Zig</div>
+    </div>
+    <span class="badge">by Alireza Sobhdoost</span>
+</header>
+
+<main>
+    <!-- Left Sidebar -->
+    <aside>
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('overview')">Overview</button>
+            <button class="tab-btn" onclick="switchTab('structure')">Structure</button>
+            <button class="tab-btn" onclick="switchTab('phases')">Phases</button>
+        </div>
+        
+        <div id="view-overview" class="tree-container">
+            <!-- Populated by JS -->
+        </div>
+        <div id="view-structure" class="tree-container hidden">
+            <!-- Populated by JS -->
+        </div>
+        <div id="view-phases" class="tree-container hidden">
+            <!-- Populated by JS -->
+        </div>
+    </aside>
+
+    <!-- Right Content Area -->
+    <section class="workspace">
+        
+        <!-- Overview Detail View -->
+        <div id="detail-overview" class="detail-view">
+            <!-- Populated by JS -->
+        </div>
+
+        <!-- Structure Detail View -->
+        <div id="detail-structure" class="detail-view hidden">
+             <div class="detail-header">
+                <h2 class="detail-title">Source Code Structure</h2>
+                <div class="detail-meta">Zig-based modular compiler architecture</div>
+            </div>
+            <p>This structure separates the compilation pipeline into distinct stages: lexing, parsing, semantic analysis, and output generation, ensuring maintainability and extensibility.</p>
+            
+            <div class="card" style="border-left: 4px solid var(--accent);">
+                <h3>Folder Key</h3>
+                <ul>
+                    <li><span style="color: #e3b341;">📁 <code>src/</code></span>: Main compiler source code.</li>
+                    <li><span style="color: #e3b341;">📁 <code>src/io/</code></span>: Pipeline stages (Lexer, Parser, Semantic Analyzer, JSON Output).</li>
+                    <li><span style="color: #e3b341;">📁 <code>src/parser/</code></span>: Abstract Syntax Tree definitions.</li>
+                    <li><span style="color: #e3b341;">📁 <code>src/lexer/</code></span>: Token type definitions.</li>
+                    <li><span style="color: #a371f7;">📁 <code>scripts/</code></span>: Python TUI client.</li>
+                    <li><span style="color: #3fb950;">📁 <code>tests/</code></span>: Test source files.</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Phases View -->
+        <div id="detail-phases" class="detail-view hidden">
+            <!-- Populated by JS -->
+        </div>
+
+    </section>
+</main>
+
+<script>
+    /* --- Data Models --- */
+
+    const phases = [
+        {
+            id: 1,
+            title: "Phase 1: Lexer & Tokens",
+            duration: "Completed",
+            desc: "Implement lexical analysis to tokenize Sea++ source code.",
+            tasks: [
+                "Define token types (keywords, identifiers, literals, operators)",
+                "Implement lexer with line/column tracking",
+                "Handle comments and whitespace"
+            ]
+        },
+        {
+            id: 2,
+            title: "Phase 2: Parser & AST",
+            duration: "Completed",
+            desc: "Build Abstract Syntax Tree from token stream.",
+            tasks: [
+                "Define AST node types (Program, ClassDef, FunctionDef, VarDecl, etc.)",
+                "Implement recursive descent parser",
+                "Handle control flow (if/else, while, for)",
+                "Support user-defined types in class fields"
+            ],
+            code: `pub const Program = struct {
+    classes: std.ArrayList(ASTNode),
+    functions: std.ArrayList(ASTNode),
+    imports: std.ArrayList(ASTNode),
+    main: ?ASTNode,
+};`
+        },
+        {
+            id: 3,
+            title: "Phase 3: Semantic Analysis",
+            duration: "Completed",
+            desc: "Validate AST with scope management and type checking.",
+            tasks: [
+                "Implement scoped symbol tables (push/pop scope)",
+                "Function signature validation (existence, params, types)",
+                "Class registry with circular dependency detection",
+                "Compile-time math expression evaluation",
+                "Main function constraint validation"
+            ],
+            code: `pub const SymbolTable = struct {
+    functions: std.StringHashMap(FunctionSignature),
+    scopes: std.ArrayList(std.StringHashMap(DataType)),
+    allocator: std.mem.Allocator,
+};`
+        },
+        {
+            id: 4,
+            title: "Phase 4: JSON Output & TUI",
+            duration: "Completed",
+            desc: "Emit structured results and build interactive interface.",
+            tasks: [
+                "Implement JSON serialization for all AST nodes",
+                "Emit semantic feedback (math, function calls, errors)",
+                "Build Python TUI client with Textual",
+                "File editor, token table, AST viewer, semantic log"
+            ]
+        },
+        {
+            id: 5,
+            title: "Phase 5: Memory Safety",
+            duration: "Completed",
+            desc: "Ensure zero memory leaks via GeneralPurposeAllocator.",
+            tasks: [
+                "Track allocated vs borrowed strings in function calls",
+                "Add errdefer for parser cleanup on failure",
+                "Verify all tests report 0 GPA errors"
+            ]
+        },
+        {
+            id: 6,
+            title: "Phase 7: Code Generation (Future)",
+            duration: "Planned",
+            desc: "Generate executable code from validated AST.",
+            tasks: [
+                "Implement LLVM IR generation",
+                "Target x86_64 / ARM64",
+                "Optimization passes"
+            ]
+        }
+    ];
+
+    /* --- Tree Rendering Logic --- */
+
+    function renderOverviewTree() {
+        const container = document.getElementById('view-overview');
+        container.innerHTML = `
+            <div style="padding: 1rem;">
+                <h3 style="color: var(--accent);">Sea++ Compiler</h3>
+                <p style="color: var(--text-muted); font-size: 0.9rem; line-height: 1.6;">
+                    A modern compiler for the Sea++ programming language, built in Zig 0.15.1. 
+                    Features modular architecture, scoped semantic analysis, zero memory leaks, 
+                    and an interactive Python TUI.
+                </p>
+                <div class="card" style="border-left: 4px solid var(--success);">
+                    <h3>Key Achievements</h3>
+                    <ul style="padding-left: 20px; line-height: 1.8;">
+                        <li>Full lexical analysis with token tracking</li>
+                        <li>Recursive descent parser with comprehensive AST</li>
+                        <li>Scoped semantic analysis (push/pop scopes)</li>
+                        <li>Class registry with circular dependency detection</li>
+                        <li>Compile-time math expression evaluation</li>
+                        <li>Zero memory leaks (GPA verified)</li>
+                        <li>Interactive Python TUI (Textual-based)</li>
+                    </ul>
+                </div>
+                <div class="card" style="border-left: 4px solid var(--accent);">
+                    <h3>Author</h3>
+                    <p><strong>Alireza Sobhdoost</strong></p>
+                    <p style="color: var(--text-muted); font-size: 0.85rem;">Compiler Design Project</p>
+                </div>
+            </div>
+        `;
+    }
+
+    function renderStructureTree() {
+        const container = document.getElementById('view-structure');
+        
+        const structure = [
+            { name: "src", type: "folder", color: "folder-color-1", children: [
+                { name: "main.zig", type: "file", desc: "Entry point. Orchestrates the compilation pipeline: reads source, runs lexer, parser, and semantic analyzer. Manages the GeneralPurposeAllocator for leak detection." },
+                { name: "root.zig", type: "file", desc: "Module root. Re-exports public interfaces for the SEA_Compiler module, enabling clean imports across the codebase." },
+                { name: "io", type: "folder", color: "folder-color-1", children: [
+                    { name: "lexer.zig", type: "file", desc: "Lexical analyzer. Scans source code character-by-character, producing a stream of typed tokens with line and column information." },
+                    { name: "parser.zig", type: "file", desc: "Recursive descent parser. Consumes tokens and builds the AST. Handles classes, functions, control flow, expressions, and user-defined types. Includes errdefer for cleanup on parse failure." },
+                    { name: "semantic_analyzer.zig", type: "file", desc: "Semantic analysis engine. Implements scoped symbol tables, function registry, class registry with circular dependency detection, compile-time math evaluation, and type checking. Uses push/pop scope for proper variable visibility." },
+                    { name: "json_output.zig", type: "file", desc: "JSON serialization module. Emits structured compilation results including tokens, AST, semantic logs, math expressions, function calls, and errors." },
+                    { name: "input.zig", type: "file", desc: "Input handling utilities. Reads source files from disk and provides them to the lexer." }
+                ]},
+                { name: "parser", type: "folder", color: "folder-color-1", children: [
+                    { name: "ast.zig", type: "file", desc: "Abstract Syntax Tree definitions. Defines all node types (Program, ClassDef, FunctionDef, MainFunc, VarDecl, BinaryExpr, etc.) with init, deinit, and toJsonWriter methods." },
+                ]},
+                { name: "lexer", type: "folder", color: "folder-color-1", children: [
+                    { name: "token.zig", type: "file", desc: "Token type definitions. Enumerates all token types (keywords, literals, operators, punctuation) and provides toString conversions." }
+                ]}
+            ]},
+            { name: "scripts", type: "folder", color: "folder-color-2", children: [
+                { name: "tui_client.py", type: "file", desc: "Python TUI client built with Textual. Provides file editing, compilation, token visualization, AST viewing, and real-time semantic feedback. Supports F2 (save), F3 (open), F5 (compile), Q (quit)." }
+            ]},
+            { name: "tests", type: "folder", color: "folder-color-3", children: [
+                { name: "test_math.sea", type: "file", desc: "Tests compile-time math expression evaluation and constant folding." },
+                { name: "test_functions.sea", type: "file", desc: "Tests function call validation with parameter type checking." },
+                { name: "test_errors.sea", type: "file", desc: "Tests semantic error reporting (function not found, type mismatch)." },
+                { name: "test_class_deps.sea", type: "file", desc: "Tests class dependency tracking and field type resolution." },
+                { name: "test_circular_deps.sea", type: "file", desc: "Tests circular dependency detection between classes." },
+                { name: "test_phase1.sea", type: "file", desc: "Comprehensive test covering classes, functions, loops, conditionals, and scope management." }
+            ]},
+            { name: "docs", type: "folder", color: "folder-color-2", children: [
+                { name: "Images/", type: "folder", color: "folder-color-2", children: [
+                    { name: "1.png", type: "file", desc: "Screenshot of compilation output." },
+                    { name: "2.png", type: "file", desc: "Screenshot of the TUI interface." }
+                ]},
+                { name: "project_review.html", type: "file", desc: "This interactive project review page." }
+            ]},
+            { name: "build.zig", type: "file", desc: "Zig build configuration. Defines the SEA_Compiler executable and test steps." },
+            { name: "README.md", type: "file", desc: "Project overview, usage instructions, and development roadmap." },
+            { name: "makefile", type: "file", desc: "Make targets for building, running, testing, and launching the TUI." }
+        ];
+
+        function buildTree(nodes) {
+            let html = '<ul class="tree">';
+            nodes.forEach(node => {
+                if (node.children) {
+                    html += `
+                    <li class="tree-item collapsed">
+                        <div class="tree-content" onclick="toggleNodeRaw(this)">
+                            <span class="toggle-icon">▼</span>
+                            <span class="node-icon icon-folder ${node.color || ''}"></span>
+                            <span>${node.name}</span>
+                        </div>
+                        ${buildTree(node.children)}
+                    </li>`;
+                } else {
+                    html += `
+                    <li class="tree-item leaf">
+                        <div class="tree-content" onclick="showFileDetail('${node.name}', '${node.desc || ''}')">
+                            <span class="toggle-icon">▼</span>
+                            <span class="node-icon icon-file"></span>
+                            <span>${node.name}</span>
+                        </div>
+                    </li>`;
+                }
+            });
+            html += '</ul>';
+            return html;
+        }
+
+        container.innerHTML = buildTree(structure);
+    }
+
+    function renderPhasesTree() {
+        const container = document.getElementById('view-phases');
+        const ul = document.createElement('ul');
+        ul.className = 'tree';
+
+        phases.forEach(phase => {
+            const li = document.createElement('li');
+            li.className = 'tree-item collapsed'; 
+            li.innerHTML = `
+                <div class="tree-content" onclick="toggleNode(this, ${phase.id})">
+                    <span class="toggle-icon">▼</span>
+                    <span class="node-icon icon-phase"></span>
+                    <span>${phase.title}</span>
+                    <span class="phase-tag">${phase.duration}</span>
+                </div>
+                <ul>
+                    ${phase.tasks.map(task => `
+                        <li class="tree-item leaf">
+                            <div class="tree-content">
+                                <span class="toggle-icon">▼</span>
+                                <span class="node-icon icon-file"></span>
+                                <span>${task}</span>
+                            </div>
+                        </li>
+                    `).join('')}
+                </ul>
+            `;
+            ul.appendChild(li);
+        });
+        container.innerHTML = '';
+        container.appendChild(ul);
+    }
+
+    /* --- Interaction Logic --- */
+
+    function toggleNode(el, phaseId) {
+        const parent = el.parentElement;
+        parent.classList.toggle('collapsed');
+
+        if (!parent.classList.contains('collapsed')) {
+            showPhaseDetail(phaseId);
+            document.querySelectorAll('.tree-content').forEach(d => d.classList.remove('selected'));
+            el.classList.add('selected');
+        }
+    }
+
+    function toggleNodeRaw(el) {
+        el.parentElement.classList.toggle('collapsed');
+        document.querySelectorAll('.tree-content').forEach(d => d.classList.remove('selected'));
+        el.classList.add('selected');
+    }
+
+    function showPhaseDetail(id) {
+        switchTab('phases'); 
+        const phase = phases.find(p => p.id === id);
+        const container = document.getElementById('detail-phases');
+        
+        if (!phase) return;
+
+        let codeBlock = '';
+        if (phase.code) {
+            codeBlock = `
+            <div class="card">
+                <h3>Struct Preview</h3>
+                <pre class="code-block">${escapeHtml(phase.code)}</pre>
+            </div>`;
+        }
+
+        container.innerHTML = `
+            <div class="detail-header">
+                <h2 class="detail-title">${phase.title}</h2>
+                <div class="detail-meta">Status: ${phase.duration} | Tasks: ${phase.tasks.length}</div>
+            </div>
+            <div class="card">
+                <h3>Goal</h3>
+                <p>${phase.desc}</p>
+            </div>
+            <div class="card">
+                <h3>Checklist</h3>
+                <ul style="padding-left: 20px; line-height: 1.6;">
+                    ${phase.tasks.map(t => `<li>${t}</li>`).join('')}
+                </ul>
+            </div>
+            ${codeBlock}
+        `;
+    }
+
+    function showFileDetail(filename, desc) {
+        switchTab('structure'); 
+        const container = document.getElementById('detail-structure');
+        
+        let card = container.querySelector('.file-detail-card');
+        if(!card) {
+            const header = container.querySelector('.detail-header');
+            card = document.createElement('div');
+            card.className = 'card file-detail-card';
+            header.insertAdjacentElement('afterend', card);
+        }
+
+        card.innerHTML = `
+            <h3><code>${filename}</code></h3>
+            <p>${desc}</p>
+        `;
+    }
+
+    function switchTab(tabName) {
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            if (btn.textContent.toLowerCase().includes(tabName)) {
+                btn.classList.add('active');
+            } else {
+                btn.classList.remove('active');
+            }
+        });
+
+        document.getElementById('view-overview').classList.add('hidden');
+        document.getElementById('view-structure').classList.add('hidden');
+        document.getElementById('view-phases').classList.add('hidden');
+
+        if (tabName === 'overview') document.getElementById('view-overview').classList.remove('hidden');
+        else if (tabName === 'structure') document.getElementById('view-structure').classList.remove('hidden');
+        else if (tabName === 'phases') document.getElementById('view-phases').classList.remove('hidden');
+
+        document.getElementById('detail-overview').classList.add('hidden');
+        document.getElementById('detail-structure').classList.add('hidden');
+        document.getElementById('detail-phases').classList.add('hidden');
+
+        document.getElementById('detail-' + tabName).classList.remove('hidden');
+    }
+
+    function escapeHtml(text) {
+        return text.replace(/&/g, "&amp;")
+                   .replace(/</g, "&lt;")
+                   .replace(/>/g, "&gt;")
+                   .replace(/"/g, "&quot;")
+                   .replace(/'/g, "&#039;");
+    }
+
+    /* --- Initialization --- */
+
+    window.addEventListener('DOMContentLoaded', () => {
+        renderOverviewTree();
+        renderStructureTree();
+        renderPhasesTree();
+        switchTab('overview');
+    });
+
+</script>
+</body>
+</html>

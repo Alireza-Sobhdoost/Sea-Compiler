@@ -1,0 +1,17 @@
+// Test: Function calls with parameters
+void add(int x, int y) begin
+end
+
+void greet(string name) begin
+end
+
+void calculate(int a, float b, double c) begin
+end
+
+void main() begin
+    add(5, 10);
+    greet("Alice");
+    calculate(1, 3.14f, 2.718);
+    int x = 100;
+    add(x, 50);
+end

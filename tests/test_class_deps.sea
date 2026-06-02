@@ -1,0 +1,25 @@
+// Test: Class dependencies and circular dependency detection
+
+class Point
+begin
+    int x;
+    int y;
+end
+
+class Circle
+begin
+    Point center;  // Uses Point type - should create dependency
+    double radius;
+end
+
+class Square
+begin
+    Point top_left;  // Uses Point type - should create dependency
+    double side;
+end
+
+void main()
+begin
+    // This should work - no circular dependencies
+    int x = 10 + 5;
+end

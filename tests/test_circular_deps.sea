@@ -1,0 +1,16 @@
+// Test: Circular dependency detection
+
+class A
+begin
+    B ref_b;
+end
+
+class B
+begin
+    A ref_a;
+end
+
+void main()
+begin
+    int x = 1;
+end

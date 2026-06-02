@@ -1,0 +1,49 @@
+// Sea++ Sample Program
+// This is a test file for Phase 0 integration
+
+import std
+
+class MyClass
+    var x
+    var y
+
+    function initialize(a, b)
+        begin
+            x = a
+            y = b
+            return x + y
+        end
+
+    function display()
+        begin
+            if x > 0 then
+                return x
+            else
+                return y
+            end
+        end
+end
+
+class AnotherClass
+    var count
+    
+    function increment()
+        begin
+            count = count + 1
+            return count
+        end
+end
+
+function main()
+    begin
+        var obj = MyClass()
+        var result = obj.initialize(5, 10)
+        
+        while count < 100
+            begin
+                obj.display()
+                count = count + 1
+            end
+        
+        return 0
+    end

@@ -1,0 +1,11 @@
+// Test: Math expression evaluation
+void main() begin
+    int a = 10 + 20;
+    int b = 5 * 3;
+    int c = 100 / 4;
+    int d = 10 + 5 * 2;
+    int e = (10 + 5) * 2;
+    int f = 50 - 20 + 10;
+    float g = 10.5 + 5.5;
+    double h = 3.14 * 2.0;
+end

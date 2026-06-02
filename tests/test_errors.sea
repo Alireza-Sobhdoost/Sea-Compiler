@@ -1,0 +1,11 @@
+// Test: Error handling - function not found and type mismatch
+void add(int x, int y) begin
+end
+
+void main() begin
+    // This should error: function not found
+    multiply(5, 10);
+    // This should error: type mismatch
+    add(5.5, 10);
+    add("hello", 10);
+end

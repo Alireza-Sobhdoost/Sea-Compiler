@@ -1,0 +1,459 @@
+\documentclass{article}[12pt]
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage{xepersian}
+\usepackage{circuitikz}
+% \usepackage{hyperref}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{geometry}
+
+\geometry{a4paper, margin=1in}
+
+% Select Persian font (adjust if needed)
+\settextfont{XB Niloofar}
+
+\lstdefinestyle{zigstyle}{
+    language=C,
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{blue}\bfseries,
+    commentstyle=\color{gray},
+    stringstyle=\color{orange},
+    showstringspaces=false,
+    breaklines=true,
+    frame=single,
+    captionpos=b
+}
+
+\title{گزارش جامع پیاده‌سازی کامپایلر SEA++\\
+\large تحلیل الگوریتمی و معماری سیستم}
+\author{علیرضا صبحدوست ۱۴۰۲۰۱۲۲۶۸۰۱۲}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+این گزارش به بررسی جامع و علمی معماری کامپایلر SEA++ می‌پردازد که با زبان برنامه‌نویسی Zig نسخه ۰.۱۵.۱ پیاده‌سازی شده است. کامپایلر از یک خط لوله چند مرحله‌ای شامل تحلیل واژگانی، تجزیه، تحلیل معنایی و تولید خروجی JSON تشکیل شده است. در این سند، الگوریتم‌های هر بخش به تفصیل شرح داده شده و ساختارهای داده‌ای مورد استفاده مورد تحلیل قرار می‌گیرد. از ویژگی‌های کلیدی این کامپایلر می‌توان به مدیریت حافظه بدون نشتی (با استفاده از GeneralPurposeAllocator)، جداول نمادین مبتنی بر پشته برای مدیریت دامنه‌ها، و تشخیص وابستگی‌های چرخه‌ای بین کلاس‌ها اشاره کرد.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+\section{مقدمه}
+کامپایلر SEA++ یک سیستم ترجمه برنامه است که کد منبع نوشته شده به زبان SEA++ را دریافت کرده و پس از انجام مراحل مختلف تحلیل و اعتبارسنجی، خروجی ساختاریافته JSON تولید می‌کند. این کامپایلر با هدف آموزشی و پژوهشی طراحی شده و تأکید اصلی آن بر صحت عملکرد، مدیریت حافظه ایمن، و معماری ماژولار است.
+
+\subsection{اهداف پروژه}
+\begin{itemize}
+    \item پیاده‌سازی یک خط لوله کامل کامپایلر از اسکن تا تحلیل معنایی
+    \item تضمین عدم نشتی حافظه با استفاده از Zig-GeneralPurposeAllocator
+    \item پشتیبانی از ساختارهای زبانی پیشرفته شامل کلاس‌ها، توابع، و حلقه‌ها
+    \item ارائه بازخورد معنایی بلادرنگ از طریق خروجی JSON
+    \item توسعه رابط کاربری متنی (TUI) برای توسعه تعاملی
+\end{itemize}
+
+\section{معماری کلی سیستم}
+کامپایلر از یک معماری خط لوله‌ای (Pipeline-Architecture) پیروی می‌کند که در آن خروجی هر مرحله به عنوان ورودی مرحله بعد استفاده می‌شود. این معماری به صورت زیر تعریف می‌شود:
+
+\begin{equation}
+    \text{Source} \xrightarrow{\text{Lexer}} \text{Tokens} \xrightarrow{\text{Parser}} \text{AST} \xrightarrow{\text{Semantic Analyzer}} \text{Validated AST} \xrightarrow{\text{JSON Output}} \text{Results}
+\end{equation}
+
+هر مرحله به صورت مستقل پیاده‌سازی شده و از طریق واسط‌های مشخصی با مراحل دیگر ارتباط برقرار می‌کند. این طراحی امکان آزمایش جداگانه هر بخش و توسعه آتی را فراهم می‌سازد.
+
+\section{تحلیل واژگانی (Lexical-Analysis)}
+
+\subsection{تعریف و هدف}
+تحلیل واژگانی اولین مرحله در خط لوله کامپایلر است. هدف این مرحله تبدیل دنباله‌ای از کاراکترهای کد منبع به دنباله‌ای از توکن‌های معنادار است. هر توکن شامل یک نوع (Type)، یک لغزینه (Lexeme)، شماره خط و شماره ستون است.
+
+\subsection{الگوریتم اسکنر}
+اسکنر به صورت کاراکتر به کاراکتر کد منبع را پیمایش می‌کند و با استفاده از یک ماشین حالت متناهی قطعی (DFA)، توکن‌ها را شناسایی می‌کند. الگوریتم کلی به صورت زیر است:
+\begin{LTR}
+\begin{algorithm}[H]
+\caption{الگوریتم-تحلیل-واژگانی-SEA++}
+\begin{algorithmic}[1]
+\REQUIRE کد منبع $S$
+\ENSURE دنباله توکن‌ها $T$
+\STATE $pos \gets 0$
+\STATE $T \gets \emptyset$
+\WHILE{$pos < |S|$}
+    \STATE $char \gets S[pos]$
+    \IF{$char$ is whitespace}
+        \STATE $pos \gets pos + 1$
+        \STATE \textbf{continue}
+    \ELSIF{$char$ is comment start}
+        \STATE Skip until newline
+    \ELSIF{$char$ matches keyword pattern}
+        \STATE $token \gets$ IdentifyKeyword($S[pos:]$)
+        \STATE $T \gets T \cup \{token\}$
+    \ELSIF{$char$ is letter or \_}
+        \STATE $lexeme \gets$ ReadIdentifier($S[pos:]$)
+        \STATE $T \gets T \cup \{(\text{Identifier}, lexeme)\}$
+    \ELSIF{$char$ is digit}
+        \STATE $lexeme \gets$ ReadNumber($S[pos:]$)
+        \STATE Determine type (Int, Float, Double)
+        \STATE $T \gets T \cup \{(type, lexeme)\}$
+    \ELSIF{$char$ matches operator}
+        \STATE $token \gets$ ReadOperator($S[pos:]$)
+        \STATE $T \gets T \cup \{token\}$
+    \ENDIF
+    \STATE $pos \gets pos + 1$
+\ENDWHILE
+\RETURN $T \cup \{(\text{EOF}, \text{end})\}$
+\end{algorithmic}
+\end{algorithm}
+\end{LTR}
+
+
+\subsection{انواع توکن‌ها}
+مجموعه توکن‌های پشتیبانی شده به دسته‌های زیر تقسیم می‌شود:
+\begin{itemize}
+    \item \textbf{کلمات کلیدی}: \texttt{class, void, int, float, double, bool, char, string, if, else, while, for, begin, end, import, var}
+    \item \textbf{شناسه‌ها}: نام متغیرها، توابع و کلاس‌ها
+    \item \textbf{ثابت‌ها}: اعداد صحیح، اعشاری (Float/Double)، کاراکتر، رشته، و بولین
+    \item \textbf{عملگرها}: \texttt{+, -, *, /, \%, =, <, >, <=, >=, ==, !=, ++, --}
+    \item \textbf{نشانه‌گذاری}: \texttt{(, ), \{, \}, ;, :, ,}
+\end{itemize}
+
+\subsection{پیچیدگی زمانی}
+الگوریتم تحلیل واژگانی دارای پیچیدگی زمانی $O(n)$ است که در آن $n$ تعداد کاراکترهای کد منبع است. هر کاراکتر دقیقاً یک بار بررسی می‌شود و عملیات تشخیص هر توکن در زمان ثابت $O(1)$ انجام می‌گیرد.
+
+\section{تجزیه (Parsing)}
+
+\subsection{گرامر زبان}
+زبان SEA++ با استفاده از یک گرامر مستقل از متن (CFG) تعریف می‌شود. تولیدات اصلی گرامر به صورت زیر هستند:
+
+\begin{align*}
+    \text{Program} &\rightarrow \text{ClassDef}^* \ \text{FunctionDef}^* \ \text{MainFunc} \\
+    \text{ClassDef} &\rightarrow \texttt{class} \ \text{Identifier} \ \texttt{begin} \ \text{Field}^* \ \text{Method}^* \ \texttt{end} \\
+    \text{FunctionDef} &\rightarrow \text{Type} \ \text{Identifier} \ \texttt{(} \ \text{Params} \ \texttt{)} \ \texttt{begin} \ \text{Stmt}^* \ \texttt{end} \\
+    \text{MainFunc} &\rightarrow \text{Type} \ \texttt{main} \ \texttt{()} \ \texttt{begin} \ \text{Stmt}^* \ \texttt{end} \\
+    \text{Stmt} &\rightarrow \text{VarDecl} \mid \text{Assignment} \mid \text{CallExpr} \mid \text{IfStmt} \mid \text{WhileStmt} \mid \text{ForStmt} \\
+    \text{Expr} &\rightarrow \text{Expr} \ \text{Op} \ \text{Expr} \mid \text{Literal} \mid \text{Identifier} \mid \texttt{(} \ \text{Expr} \ \texttt{)}
+\end{align*}
+
+\subsection{الگوریتم تجزیه نزولی بازگشتی}
+تجزیه‌کننده از روش Recursive Descent Parsing استفاده می‌کند. در این روش، برای هر غیرپایانه در گرامر یک تابع مجزا تعریف می‌شود که وظیفه تشخیص و تولید گره مربوطه در درخت نحو انتزاعی (AST) را بر عهده دارد.
+
+\begin{LTR}    
+\begin{algorithm}[H]
+\caption{الگوریتم-تجزیه-نزولی-بازگشتی}
+\begin{algorithmic}[1]
+\REQUIRE دنباله توکن‌ها $T$
+\ENSURE درخت نحو انتزاعی (AST)
+\STATE $current \gets 0$
+\STATE $program \gets \text{new Program}()$
+\WHILE{$current < |T|$}
+    \IF{$T[current] == \texttt{class}$}
+        \STATE $program.classes.\text{append}(\text{ParseClassDef}())$
+    \ELSIF{$T[current] \in \text{TypeKeywords}$}
+        \IF{$\text{Lookahead}(1) == \texttt{main}$}
+            \STATE $program.main \gets \text{ParseMainFunc}()$
+        \ELSE
+            \STATE $program.functions.\text{append}(\text{ParseFunctionDef}())$
+        \ENDIF
+    \ENDIF
+\ENDWHILE
+\RETURN $program$
+\end{algorithmic}
+\end{algorithm}
+\end{LTR}
+
+\subsection{ساختار درخت نحو انتزاعی (AST)}
+AST به صورت یک ساختار داده سلسله‌مراتبی طراحی شده که گره‌های مختلف آن شامل موارد زیر است:
+
+\begin{itemize}
+    \item \textbf{Program}: گره ریشه شامل لیست کلاس‌ها، توابع، واردات، و تابع اصلی
+    \item \textbf{ClassDef}: تعریف کلاس شامل نام، کلاس والد، فیلدها و متدها
+    \item \textbf{FunctionDef}: تعریف تابع شامل نام، نوع بازگشتی، پارامترها و بدنه
+    \item \textbf{VarDecl}: متغیر شامل نام، نوع، و عبارت مقداردهی اولیه
+    \item \textbf{BinaryExpr}: عبارت دودویی شامل عملگر و دو عملوند
+    \item \textbf{UnaryExpr}: عبارت یگانی شامل عملگر و عملوند
+    \item \textbf{Literal}: مقادیر ثابت (Int, Float, Double, String, Bool, Char)
+    \item \textbf{CallExpr}: فراخوانی تابع شامل نام و آرگومان‌ها
+\end{itemize}
+
+هر گره از توابع \texttt{init}، \texttt{deinit} و \texttt{toJsonWriter} پشتیبانی می‌کند که به ترتیب برای مقداردهی، آزادسازی حافظه و سریال‌سازی JSON استفاده می‌شوند.
+
+\subsection{مدیریت انواع تعریف‌شده توسط کاربر}
+برای پشتیبانی از فیلدهایی با نوع تعریف‌شده توسط کاربر (مانند فیلدهایی که نوع آن‌ها نام یک کلاس دیگر است)، ساختار \texttt{VarDecl} شامل یک فیلد اختیاری \texttt{type\_name} است که نام نوع را نگهداری می‌کند. این امکان را می‌دهد که تحلیل معنایی بتواند وابستگی‌های بین کلاس‌ها را ردیابی کند.
+
+\section{تحلیل معنایی (Semantic-Analysis)}
+
+\subsection{هدف و اهمیت}
+تحلیل معنایی مرحله‌ای است که در آن صحت منطقی برنامه بررسی می‌شود. برخلاف تجزیه که فقط ساختار نحو را تأیید می‌کند، تحلیل معنایی مواردی مانند تعریف‌شده بودن متغیرها، تطابق انواع، وجود توابع، و عدم وجود وابستگی‌های چرخه‌ای را بررسی می‌کند.
+
+\subsection{جداول نمادین مبتنی بر پشته (Scoped-Symbol-Tables)}
+یکی از چالش‌های اصلی در تحلیل معنایی، مدیریت دامنه‌های تو در تو (Nested-Scopes) است. برای حل این مشکل، از یک ساختار داده پشته‌ای استفاده شده است:
+
+\begin{equation}
+    \text{SymbolTable} = [\text{Scope}_0, \text{Scope}_1, \dots, \text{Scope}_n]
+\end{equation}
+
+هر $\text{Scope}_i$ یک جدول هش است که متغیرهای تعریف‌شده در آن دامنه را نگهداری می‌کند. عملیات اصلی به صورت زیر تعریف می‌شوند:
+
+\begin{LTR}
+\begin{algorithm}[H]
+\caption{عملیات-جدول-نمادین-مبتنی-بر-پشته}
+\begin{algorithmic}[1]
+\PROCEDURE{PushScope}{}
+    \STATE $scopes.\text{append}(\text{new HashMap})$
+\ENDPROCEDURE
+\PROCEDURE{PopScope}{}
+    \IF{$|scopes| > 1$}
+        \STATE $last \gets scopes.\text{pop}()$
+        \STATE $last.\text{deinit}()$
+    \ENDIF
+\ENDPROCEDURE
+\PROCEDURE{AddVariable}{$name, type$}
+    \STATE $current \gets scopes.\text{top}()$
+    \IF{$current.\text{contains}(name)$}
+        \RETURN \textbf{false} \COMMENT{متغیر تکراری}
+    \ENDIF
+    \STATE $current.\text{put}(name, type)$
+    \RETURN \textbf{true}
+\ENDPROCEDURE
+\PROCEDURE{GetVariable}{$name$}
+    \FOR{$i \gets |scopes|-1$ \TO $0$}
+        \IF{$scopes[i].\text{contains}(name)$}
+            \RETURN $scopes[i].\text{get}(name)$
+        \ENDIF
+    \ENDFOR
+    \RETURN \textbf{null}
+\ENDPROCEDURE
+\end{algorithmic}
+\end{algorithm}
+\end{LTR}
+
+این طراحی به متغیرها اجازه می‌دهد که در دامنه‌های داخلی تعریف شوند و پس از خروج از آن دامنه، به طور خودکار از دید خارج شوند، بدون اینکه متغیرهای هم‌نام در دامنه‌های بیرونی تحت تأثیر قرار گیرند.
+
+\subsection{اعتبارسنجی فراخوانی توابع}
+برای هر فراخوانی تابع، الگوریتم زیر اجرا می‌شود:
+\begin{LTR}    
+\begin{algorithm}[H]
+\caption{اعتبارسنجی-فراخوانی-تابع}
+\begin{algorithmic}[1]
+\REQUIRE نام تابع $f$، لیست آرگومان‌ها $args$
+\STATE $sig \gets \text{GetFunction}(f)$
+\IF{$sig == \text{null}$}
+    \STATE \textbf{report error}: "Function not found"
+    \RETURN
+\ENDIF
+\IF{$|sig.params| \neq |args|$}
+    \STATE \textbf{report error}: "Parameter count mismatch"
+    \RETURN
+\ENDIF
+\FOR{$i \gets 0$ \TO $|args|-1$}
+    \STATE $expected \gets sig.params[i].type$
+    \STATE $actual \gets \text{GetExpressionType}(args[i])$
+    \IF{$actual == \text{Unknown}$}
+        \STATE \textbf{report error}: "Unknown variable or type"
+        \RETURN
+    \ENDIF
+    \IF{$actual \neq expected$}
+        \STATE \textbf{report error}: "Parameter type mismatch"
+        \RETURN
+    \ENDIF
+\ENDFOR
+\STATE \textbf{emit} function\_call JSON
+\end{algorithmic}
+\end{algorithm}
+\end{LTR}
+
+تابع \texttt{GetExpressionType} به صورت بازگشتی نوع عبارت را تعیین می‌کند:
+\begin{equation}
+    \text{Type}(e) = 
+    \begin{cases}
+        \text{Int} & \text{if } e \in \mathbb{Z} \\
+        \text{Float} & \text{if } e \in \mathbb{R}_{32} \\
+        \text{Double} & \text{if } e \in \mathbb{R}_{64} \\
+        \text{String} & \text{if } e \text{ is string literal} \\
+        \text{SymbolTable.Get}(e) & \text{if } e \text{ is identifier} \\
+        \text{Promote}(\text{Type}(e_1), \text{Type}(e_2)) & \text{if } e = e_1 \ op \ e_2
+    \end{cases}
+\end{equation}
+
+\subsection{ارزیابی عبارات ریاضی در زمان کامپایل}
+کامپایلر قادر است عبارات ریاضی را که فقط شامل مقادیر ثابت هستند، در زمان کامپایل ارزیابی کند (Constant Folding):
+
+\begin{LTR}    
+\begin{algorithm}[H]
+\caption{ارزیابی-بازگشتی-عبارات-ریاضی}
+\begin{algorithmic}[1]
+\PROCEDURE{EvaluateNode}{$node$}
+    \IF{$node$ is LiteralInt}
+        \RETURN $node.value$
+    \ELSIF{$node$ is LiteralFloat/Double}
+        \RETURN $node.value$
+    \ELSIF{$node$ is BinaryExpr}
+        \STATE $left \gets \text{EvaluateNode}(node.left)$
+        \STATE $right \gets \text{EvaluateNode}(node.right)$
+        \IF{$left == \text{null}$ or $right == \text{null}$}
+            \RETURN \textbf{null}
+        \ENDIF
+        \SWITCH{$node.operator$}
+            \CASE{+} \RETURN $left + right$
+            \CASE{-} \RETURN $left - right$
+            \CASE{*} \RETURN $left * right$
+            \CASE{/}
+                \IF{$right \neq 0$} \RETURN $left / right$
+                \ELSE \RETURN \textbf{null}
+                \ENDIF
+            \ENDCASE
+        \ENDSWITCH
+    \ENDIF
+    \RETURN \textbf{null}
+\ENDPROCEDURE
+\end{algorithmic}
+\end{algorithm}
+\end{LTR}
+
+\subsection{ثبت‌نام کلاس‌ها و تشخیص وابستگی‌های چرخه‌ای}
+برای مدیریت کلاس‌ها، یک \textbf{ClassRegistry} نگهداری می‌شود که شامل دو بخش است:
+\begin{itemize}
+    \item لیست نام کلاس‌های تعریف‌شده
+    \item لیست وابستگی‌ها (Dependency-Graph) که نشان می‌دهد کدام کلاس به کدام کلاس دیگر وابسته است
+\end{itemize}
+
+الگوریتم تشخیص وابستگی چرخه‌ای از پیمایش عمقی (DFS) استفاده می‌کند:
+
+\begin{LTR}    
+\begin{algorithm}[H]
+\caption{تشخیص-وابستگی-چرخه‌ای-با-DFS}
+\begin{algorithmic}[1]
+\PROCEDURE{HasCircularDependency}{}
+    \FOR{each $class_a$ in class\_names}
+        \FOR{each $class_b$ in class\_names}
+            \IF{$class_a \neq class_b$}
+                \IF{$\text{HasDependency}(class_a, class_b)$ \AND $\text{HasDependency}(class_b, class_a)$}
+                    \RETURN \textbf{true}
+                \ENDIF
+            \ENDIF
+        \ENDFOR
+    \ENDFOR
+    \RETURN \textbf{false}
+\ENDPROCEDURE
+\PROCEDURE{HasDependency}{$from, to$}
+    \STATE $visited \gets \emptyset$
+    \RETURN $\text{DFS}(from, to, visited)$
+\ENDPROCEDURE
+\PROCEDURE{DFS}{$current, target, visited$}
+    \IF{$current == target$} \RETURN \textbf{true}
+    \ENDIF
+    \IF{$current \in visited$} \RETURN \textbf{false}
+    \ENDIF
+    \STATE $visited.\text{add}(current)$
+    \FOR{each $dep$ where $dep.from == current$}
+        \IF{$\text{DFS}(dep.to, target, visited)$}
+            \RETURN \textbf{true}
+        \ENDIF
+    \ENDFOR
+    \RETURN \textbf{false}
+\ENDPROCEDURE
+\end{algorithmic}
+\end{algorithm}
+\end{LTR}
+
+\subsection{اعتبارسنجی تابع اصلی}
+کامپایلر اطمینان حاصل می‌کند که دقیقاً یک تابع \texttt{main} وجود داشته باشد و این تابع هیچ پارامتری نپذیرد:
+\begin{equation}
+    \text{ValidMain} \iff (count(main) == 1) \land (main.params == \emptyset)
+\end{equation}
+
+\section{مدیریت حافظه}
+
+\subsection{GeneralPurposeAllocator (GPA)}
+زبان Zig دارای یک تخصیص‌دهنده حافظه تشخیصی به نام GPA است که در حالت Debug، تمام تخصیص‌ها را ردیابی کرده و در صورت عدم آزادسازی، گزارش نشتی حافظه می‌دهد. کامپایلر SEA++ به گونه‌ای طراحی شده که هیچ نشتی حافظه‌ای نداشته باشد.
+
+\subsection{ردیابی مالکیت رشته‌ها}
+در تابع \texttt{validateFunctionCall}، برای تولید خروجی JSON از مقادیر آرگومان‌ها، دو حالت وجود دارد:
+\begin{itemize}
+    \item \textbf{رشته‌های allocated}: مقادیر عددی که به رشته فرمت می‌شوند، باید آزاد شوند.
+    \item \textbf{رشته‌های borrowed}: نام متغیرها و رشته‌های تحت‌اللفظی که به حافظه توکن اشاره دارند، نباید آزاد شوند.
+\end{itemize}
+
+برای مدیریت این تفاوت، یک آرایه موازی \texttt{needs\_free: []bool} نگهداری می‌شود که مشخص می‌کند کدام رشته‌ها باید آزاد شوند:
+
+\begin{LTR}    
+\begin{algorithm}[H]
+\caption{الگوریتم-آزادسازی-امن-رشته‌ها}
+\begin{algorithmic}[1]
+\STATE $values \gets \emptyset$, $needs\_free \gets \emptyset$
+\FOR{each $arg$ in $call.args$}
+    \IF{$arg$ is Literal}
+        \STATE $s \gets \text{format}(arg.value)$
+        \STATE $copy \gets \text{allocator.dupe}(s)$
+        \STATE $values.\text{append}(copy)$
+        \STATE $needs\_free.\text{append}(\textbf{true})$
+    \ELSIF{$arg$ is Identifier/StringLit}
+        \STATE $values.\text{append}(arg.lexeme)$
+        \STATE $needs\_free.\text{append}(\textbf{false})$
+    \ENDIF
+\ENDFOR
+\STATE \textbf{emit} JSON
+\STATE \textbf{defer:}
+\FOR{$i \gets 0$ \TO $|values|-1$}
+    \IF{$needs\_free[i]$}
+        \STATE $\text{allocator.free}(values[i])$
+    \ENDIF
+\ENDFOR
+\end{algorithmic}
+\end{algorithm}
+\end{LTR}
+
+\subsection{پاکسازی در صورت خطا (errdefer)}
+در توابع تجزیه، از \texttt{errdefer} استفاده شده تا در صورت وقوع خطا، تمام منابع تخصیص‌یافته تا آن نقطه آزاد شوند. به عنوان مثال، در \texttt{parseMainFunc}:
+
+\begin{LTR}
+\begin{lstlisting}[style=zigstyle]
+const main_func = AST.MainFunc.init(self.allocator);
+errdefer {
+    main_func.deinit(self.allocator);
+    self.allocator.destroy(main_func);
+}
+\end{lstlisting}
+\end{LTR}
+
+\section{خروجی JSON}
+کامپایلر نتایج هر مرحله را به صورت JSON ساختاریافته تولید می‌کند. انواع پیام‌ها عبارتند از:
+
+\begin{itemize}
+    \item \texttt{log}: پیام‌های عمومی (شروع/پایان هر مرحله)
+    \item \texttt{tokens}: لیست کامل توکن‌ها
+    \item \texttt{ast}: درخت نحو انتزاعی
+    \item \texttt{math\_expression}: نتیجه ارزیابی عبارت ریاضی
+    \item \texttt{expression\_result}: مقدار میانی عبارت
+    \item \texttt{function\_call}: فراخوانی تابع تأیید شده با مقادیر پارامترها
+    \item \texttt{sem\_error}: خطای معنایی (متغیر تعریف‌نشده، عدم تطابق نوع، تعریف تکراری، و غیره)
+\end{itemize}
+
+\section{رابط کاربری متنی (TUI)}
+TUI با استفاده از کتابخانه \textbf{Textual} در پایتون پیاده‌سازی شده و شامل بخش‌های زیر است:
+\begin{itemize}
+    \item \textbf{ویرایشگر فایل}: نوشتن و ویرایش کد منبع
+    \item \textbf{جدول توکن‌ها}: نمایش توکن‌های تولید شده
+    \item \textbf{نمایشگر AST}: مشاهده ساختار درختی برنامه
+    \item \textbf{لاگ معنایی}: بازخورد بلادرنگ شامل نتایج ریاضی، فراخوانی توابع و خطاها
+\end{itemize}
+
+کلیدهای میانبر: \texttt{F2} ذخیره، \texttt{F3} باز کردن فایل، \texttt{F5} کامپایل، \texttt{Q} خروج.
+
+\section{نتیجه‌گیری}
+کامپایلر SEA++ یک پیاده‌سازی کامل و آکادمیک از یک خط لوله کامپایلر است که بر صحت، مدیریت حافظه ایمن، و معماری ماژولار تمرکز دارد. استفاده از جداول نمادین مبتنی بر پشته برای مدیریت دامنه‌ها، الگوریتم DFS برای تشخیص وابستگی‌های چرخه‌ای، و ارزیابی عبارات در زمان کامپایل، از جمله ویژگی‌های علمی و فنی این پروژه هستند. تمامی تست‌ها بدون هیچ نشتی حافظه‌ای اجرا می‌شوند و خروجی JSON امکان یکپارچه‌سازی با ابزارهای خارجی را فراهم می‌سازد.
+
+\section*{منابع}
+\begin{LTR}
+\begin{enumerate}
+    \item Zig Programming Language Documentation, https://ziglang.org/documentation/0.15.1/
+    \item Aho, A. V., Lam, M. S., Sethi, R., \& Ullman, J. D. (2006). Compilers: Principles, Techniques, and Tools.
+    \item Grune, D., \& Jacobs, C. J. H. (2008). Parsing Techniques: A Practical Guide.
+    \item Textual Framework Documentation, https://github.com/Textualize/textual
+\end{enumerate}
+\end{LTR}
+
+\end{document}

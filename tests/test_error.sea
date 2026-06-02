@@ -1,0 +1,5 @@
+int main begin
+    int a = 5;
+    @invalid
+    return 0;
+end
