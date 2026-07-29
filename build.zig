@@ -111,7 +111,12 @@ pub fn build(b: *std.Build) void {
 
     // This allows the user to pass arguments to the application in the build
     // command itself, like this: `zig build run -- arg1 arg2 etc`
-    if (b.args) |args| {
+    // ! depricated ....
+    // if (b.args) |args| {
+    //     run_cmd.addArgs(args);
+    // }
+    //* New Version :
+    if (b.option([]const []const u8, "args", "Arguments for the program")) |args| {
         run_cmd.addArgs(args);
     }
 

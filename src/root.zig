@@ -1,5 +1,7 @@
 const std = @import("std");
 
+pub const Globals = @import("globals.zig");
+
 pub const Input = @import("./io/input.zig");
 pub const JsonOutput = @import("./io/json_output.zig");
 pub const Lexer = @import("./io/lexer.zig").Lexer;

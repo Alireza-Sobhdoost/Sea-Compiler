@@ -39,6 +39,23 @@ To provide a robust, extensible compiler foundation with zero memory leaks (veri
 
 ---
 
+## 🔄 Version Compatibility
+
+This project has been migrated from **Zig 0.15.1** to **Zig 0.17.x (development)**.
+
+| Branch / Commit | Zig Version | Status |
+|-----------------|------------|--------|
+| Commits before [`8a5eb16`](https://github.com/Alireza-Sobhdoost/Sea-Compiler/commit/8a5eb16306407f7011f0d46c9578deae8cb7edaf) |**0.15.1** | Legacy |
+| Current [`main`](https://github.com/Alireza-Sobhdoost/Sea-Compiler.git) branch | **0.17.0-dev** | Active |
+
+If you are using **Zig 0.15.1**, checkout a commit **before the migration commit**.
+
+If you are using **Zig 0.17.x**, use the latest version of the repository.
+
+📖 See [Migration Notes](migration.md) for a detailed explanation of every API migration and breaking change.
+
+---
+
 ## ✨ Features
 
 - **🏗️ Modular Architecture**: Clean separation between Lexer (`src/io/lexer.zig`), Parser (`src/io/parser.zig`), Semantic Analyzer (`src/io/semantic_analyzer.zig`), and JSON Output (`src/io/json_output.zig`).
@@ -69,9 +86,9 @@ The compiler follows a traditional multi-pass compilation pipeline:
 ---
 ## 🖊 Requirements
 
-- **Zig compiler v0.15.1**
+- **Zig compiler v0.15.1 or v0.17.x**
 
-  This project is built and tested with **Zig 0.15.1**.  
+  This project is built and tested with **Zig 0.15.1 and v0.17.x**.  
   You can download the correct version from the official Zig website:
 
   👉 https://ziglang.org/download/
@@ -82,7 +99,7 @@ The compiler follows a traditional multi-pass compilation pipeline:
   ```
   Expected output:
   ```bash
-    0.15.1
+    0.15.1 // or 0.17.x
   ```
 - **Python 3.10+** (for TUI client)
 - **Make** (optional, for convenience targets)
@@ -104,7 +121,7 @@ This project uses **Make** to simplify building, running, and testing the Sea++ 
 
 Make sure you have:
 
-* **Zig v0.15.1** installed and in your `PATH`.
+* **Zig v0.15.1 or v0.17.x** installed and in your `PATH`.
 * **Python 3.10+** installed (for TUI).
 * **Make** installed (usually preinstalled on Linux/macOS).
 

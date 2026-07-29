@@ -2,6 +2,7 @@ const std = @import("std");
 const json = std.json;
 const Token = @import("../lexer/token.zig").Token;
 const TokenType = @import("../lexer/token.zig").TokenType;
+const globals = @import("../globals.zig");
 
 pub fn sendTokens(allocator: std.mem.Allocator, tokens: []const Token) !void {
     var out = std.Io.Writer.Allocating.init(allocator);
@@ -22,8 +23,10 @@ pub fn sendTokens(allocator: std.mem.Allocator, tokens: []const Token) !void {
 
     try writer.writeAll("]}\n");
 
-    const stdout = std.fs.File{ .handle = 1 };
-    try stdout.writeAll(out.written());
+    //// const stdout = std.fs.File{ .handle = 1 }; // ! deprecated
+    const stdout = std.Io.File.stdout(); //* new vresion
+    ////try stdout.wr(out.written());// ! deprecated
+    try stdout.writeStreamingAll(globals.io.?, out.written());
 }
 
 pub fn sendError(allocator: std.mem.Allocator, msg: []const u8, line: u32, col: u32) !void {
@@ -40,8 +43,10 @@ pub fn sendError(allocator: std.mem.Allocator, msg: []const u8, line: u32, col: 
 
     try writer.writeAll("\n");
 
-    const stdout = std.fs.File{ .handle = 1 };
-    try stdout.writeAll(out.written());
+    //// const stdout = std.fs.File{ .handle = 1 }; // ! deprecated
+    const stdout = std.Io.File.stdout(); //* new vresion
+    ////try stdout.wr(out.written());// ! deprecated
+    try stdout.writeStreamingAll(globals.io.?, out.written());
 }
 
 pub fn sendWarning(allocator: std.mem.Allocator, msg: []const u8, line: u32, col: u32) !void {
@@ -58,8 +63,10 @@ pub fn sendWarning(allocator: std.mem.Allocator, msg: []const u8, line: u32, col
 
     try writer.writeAll("\n");
 
-    const stdout = std.fs.File{ .handle = 1 };
-    try stdout.writeAll(out.written());
+    //// const stdout = std.fs.File{ .handle = 1 }; // ! deprecated
+    const stdout = std.Io.File.stdout(); //* new vresion
+    ////try stdout.wr(out.written());// ! deprecated
+    try stdout.writeStreamingAll(globals.io.?, out.written());
 }
 
 pub fn sendLog(allocator: std.mem.Allocator, msg: []const u8) !void {
@@ -74,8 +81,10 @@ pub fn sendLog(allocator: std.mem.Allocator, msg: []const u8) !void {
 
     try writer.writeAll("\n");
 
-    const stdout = std.fs.File{ .handle = 1 };
-    try stdout.writeAll(out.written());
+    //// const stdout = std.fs.File{ .handle = 1 }; // ! deprecated
+    const stdout = std.Io.File.stdout(); //* new vresion
+    ////try stdout.wr(out.written());// ! deprecated
+    try stdout.writeStreamingAll(globals.io.?, out.written());
 }
 
 pub fn sendAST(allocator: std.mem.Allocator, ast_json: []const u8) !void {
@@ -87,8 +96,10 @@ pub fn sendAST(allocator: std.mem.Allocator, ast_json: []const u8) !void {
     try writer.writeAll(ast_json);
     try writer.writeAll("}\n");
 
-    const stdout = std.fs.File{ .handle = 1 };
-    try stdout.writeAll(out.written());
+    //// const stdout = std.fs.File{ .handle = 1 }; // ! deprecated
+    const stdout = std.Io.File.stdout(); //* new vresion
+    ////try stdout.wr(out.written());// ! deprecated
+    try stdout.writeStreamingAll(globals.io.?, out.written());
 }
 
 pub fn sendSemError(allocator: std.mem.Allocator, msg: []const u8, context: []const u8, line: u32, col: u32) !void {
@@ -109,8 +120,10 @@ pub fn sendSemError(allocator: std.mem.Allocator, msg: []const u8, context: []co
     try writer.writeAll(col_str);
     try writer.writeAll("}\n");
 
-    const stdout = std.fs.File{ .handle = 1 };
-    try stdout.writeAll(out.written());
+    //// const stdout = std.fs.File{ .handle = 1 }; // ! deprecated
+    const stdout = std.Io.File.stdout(); //* new vresion
+    ////try stdout.wr(out.written());// ! deprecated
+    try stdout.writeStreamingAll(globals.io.?, out.written());
 }
 
 pub fn sendExpressionResult(allocator: std.mem.Allocator, value: []const u8) !void {
@@ -122,8 +135,10 @@ pub fn sendExpressionResult(allocator: std.mem.Allocator, value: []const u8) !vo
     try writer.writeAll(value);
     try writer.writeAll("\"}\n");
 
-    const stdout = std.fs.File{ .handle = 1 };
-    try stdout.writeAll(out.written());
+    //// const stdout = std.fs.File{ .handle = 1 }; // ! deprecated
+    const stdout = std.Io.File.stdout(); //* new vresion
+    ////try stdout.wr(out.written());// ! deprecated
+    try stdout.writeStreamingAll(globals.io.?, out.written());
 }
 
 pub fn sendMathExpression(allocator: std.mem.Allocator, name: []const u8, value: f64) !void {
@@ -143,8 +158,10 @@ pub fn sendMathExpression(allocator: std.mem.Allocator, name: []const u8, value:
     try writer.writeAll(formatted);
     try writer.writeAll("\"}\n");
 
-    const stdout = std.fs.File{ .handle = 1 };
-    try stdout.writeAll(out.written());
+    //// const stdout = std.fs.File{ .handle = 1 }; // ! deprecated
+    const stdout = std.Io.File.stdout(); //* new vresion
+    ////try stdout.wr(out.written());// ! deprecated
+    try stdout.writeStreamingAll(globals.io.?, out.written());
 }
 
 fn escapeJsonString(str: []const u8, writer: anytype) !void {
@@ -176,6 +193,8 @@ pub fn sendFunctionCall(allocator: std.mem.Allocator, func_name: []const u8, par
     }
     try writer.writeAll("]}\n");
 
-    const stdout = std.fs.File{ .handle = 1 };
-    try stdout.writeAll(out.written());
+    //// const stdout = std.fs.File{ .handle = 1 }; // ! deprecated
+    const stdout = std.Io.File.stdout(); //* new vresion
+    ////try stdout.wr(out.written());// ! deprecated
+    try stdout.writeStreamingAll(globals.io.?, out.written());
 }

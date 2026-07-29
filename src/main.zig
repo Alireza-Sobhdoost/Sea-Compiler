@@ -1,12 +1,24 @@
 const std = @import("std");
 const SEA_Compiler = @import("SEA_Compiler");
 
-pub fn main() !void {
-    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+pub fn main(init: std.process.Init) !void {
+    // ! depricated ....
+    // var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    //* New Version :
+    // var gpa = std.heap.DebugAllocator(.{}){};
+
+    var gpa = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+
     defer _ = gpa.deinit();
     const allocator = gpa.allocator();
 
-    const source_file = try SEA_Compiler.readSourceFile(allocator);
+    const args = try init.minimal.args.toSlice(allocator);
+    SEA_Compiler.Globals.io = init.io;
+
+    const source_file = try SEA_Compiler.readSourceFile(
+        allocator,
+        args,
+    );
     defer allocator.free(source_file.content);
 
     var lexer = SEA_Compiler.Lexer.init(allocator, source_file.content);
